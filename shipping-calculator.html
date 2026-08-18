@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海外集運試算 · Manifest</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#12181f;
+    --paper:#f5f3ee;
+    --panel:#ffffff;
+    --navy:#0f2540;
+    --navy-deep:#0a1a2e;
+    --stamp:#c15b2c;
+    --stamp-light:#f2e4d8;
+    --brass:#8a7350;
+    --ok:#2f6d4f;
+    --line:#dcd6c9;
+  }
+  *{font-family:'Inter',sans-serif;}
+  body{background:var(--paper); color:var(--ink);}
+  .font-display{font-family:'Space Grotesk',sans-serif;}
+  .font-mono{font-family:'IBM Plex Mono',monospace;}
+
+  .paper-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    box-shadow: 0 1px 0 rgba(18,24,31,0.03);
+  }
+  .field-label{
+    font-size:0.7rem;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:#6b6455;
+    font-weight:600;
+  }
+  input[type=text], input[type=number], select{
+    background:#fbfaf7;
+    border:1px solid var(--line);
+    color:var(--ink);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus, input[type=number]:focus, select:focus{
+    outline:none;
+    border-color:var(--navy);
+    box-shadow:0 0 0 3px rgba(15,37,64,0.1);
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible{
+    outline:2px solid var(--stamp);
+    outline-offset:2px;
+  }
+  ::-webkit-inner-spin-button{opacity:1;}
+
+  .section-tag{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;
+    letter-spacing:.14em;
+    color:var(--brass);
+  }
+
+  .ledger-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:0.55rem 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .ledger-row:last-child{border-bottom:none;}
+
+  .scale-track{
+    position:relative;
+    height:10px;
+    border-radius:999px;
+    background:linear-gradient(90deg, #e7e2d6, #e7e2d6);
+    overflow:hidden;
+    border:1px solid var(--line);
+  }
+  .scale-fill{
+    position:absolute; top:0; left:0; bottom:0;
+    width:50%;
+    background: var(--navy);
+    transition: width .25s ease, background-color .25s ease;
+  }
+
+  .stamp{
+    display:inline-flex;
+    align-items:center;
+    gap:.4rem;
+    border:2px solid var(--stamp);
+    color:var(--stamp);
+    padding:.2rem .6rem;
+    border-radius:.35rem;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:.72rem;
+    letter-spacing:.08em;
+    transform:rotate(-2deg);
+  }
+
+  .btn-primary{
+    background:var(--navy);
+    color:#f5f3ee;
+  }
+  .btn-primary:hover{background:var(--navy-deep);}
+  .btn-primary:active{transform:translateY(1px);}
+
+  .btn-ghost{
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--ink);
+  }
+  .btn-ghost:hover{border-color:var(--navy); color:var(--navy);}
+
+  .result-hero{
+    background: var(--navy);
+    color:#f5f3ee;
+  }
+
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:1.5rem;
+    transform:translate(-50%, 20px);
+    background:var(--navy-deep);
+    color:#f5f3ee;
+    padding:.65rem 1.1rem;
+    border-radius:.5rem;
+    font-size:.85rem;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity .25s ease, transform .25s ease;
+    z-index:50;
+    box-shadow:0 8px 24px rgba(0,0,0,.25);
+  }
+  .toast.show{
+    opacity:1;
+    transform:translate(-50%, 0);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;}
+  }
+
+  .weight-badge{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:.68rem;
+    padding:.1rem .45rem;
+    border-radius:.3rem;
+    font-weight:600;
+    letter-spacing:.03em;
+  }
+</style>
+</head>
+<body class="min-h-screen">
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+
+  <!-- Header -->
+  <header class="mb-8 flex items-end justify-between flex-wrap gap-4">
+    <div>
+      <p class="section-tag mb-2">OVERSEAS PURCHASE · FREIGHT MANIFEST</p>
+      <h1 class="font-display text-3xl sm:text-4xl font-700 text-[var(--navy-deep)]">淘寶運費計算器</h1>
+      <p class="text-sm text-[#6b6455] mt-1">輸入商品與包裝資訊，即時試算計費重量與總花費</p>
+    </div>
+    <span class="stamp shrink-0">LIVE CALC</span>
+  </header>
+
+  <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+    <!-- LEFT: inputs -->
+    <div class="lg:col-span-3 space-y-6">
+
+      <!-- 1. 商品設定 -->
+      <section class="paper-card rounded-xl p-5 sm:p-6">
+        <p class="section-tag mb-4">01 · 商品與價格</p>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="sm:col-span-4">
+            <label class="field-label" for="productName">商品名稱</label>
+            <input id="productName" type="text" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm" value="" placeholder="例如：無線藍牙耳機">
+            <p id="productName-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+          </div>
+          <div>
+            <label class="field-label" for="unitPrice">單價</label>
+            <input id="unitPrice" type="number" min="0" step="0.1" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="unitPrice-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+          </div>
+          <div>
+            <label class="field-label">幣別</label>
+            <div class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" style="background:#f0ede4; border:1px solid var(--line); color:#6b6455;">人民幣 RMB</div>
+          </div>
+          <div>
+            <label class="field-label" for="exchangeRate">新台幣匯率（1 人民幣＝? 新台幣）</label>
+            <input id="exchangeRate" type="number" min="0" step="0.1" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="exchangeRate-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+            <p class="text-xs mt-1" style="color:#948c78;">用來計算「折合新台幣金額」</p>
+          </div>
+          <div>
+            <label class="field-label" for="quantity">採購數量</label>
+            <input id="quantity" type="number" min="0" step="1" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="quantity-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 包裝與重量 -->
+      <section class="paper-card rounded-xl p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <p class="section-tag">02 · 包裝與重量（可新增多個包裹）</p>
+          <button type="button" id="addPackageBtn" class="btn-ghost px-3 py-1.5 rounded-md text-xs font-medium">+ 新增包裹</button>
+        </div>
+
+        <div id="packageList" class="space-y-4">
+          <div class="package-row" data-index="0">
+            <div class="flex items-center justify-between mb-2">
+              <span class="pkg-label text-xs font-mono" style="color:var(--brass);">包裹 1</span>
+              <button type="button" class="pkg-remove-btn text-xs" style="color:var(--stamp); display:none;">移除</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div class="col-span-2 sm:col-span-1">
+                <label class="field-label" for="actualWeight">實重 (kg)</label>
+                <input id="actualWeight" type="number" min="0" step="0.01" class="pkg-weight w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+                <p id="actualWeight-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+              </div>
+              <div>
+                <label class="field-label" for="dimL">長 (cm)</label>
+                <input id="dimL" type="number" min="0" step="0.1" class="pkg-L w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+                <p id="dimL-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+              </div>
+              <div>
+                <label class="field-label" for="dimW">寬 (cm)</label>
+                <input id="dimW" type="number" min="0" step="0.1" class="pkg-W w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+                <p id="dimW-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+              </div>
+              <div>
+                <label class="field-label" for="dimH">高 (cm)</label>
+                <input id="dimH" type="number" min="0" step="0.1" class="pkg-H w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+                <p id="dimH-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-dashed border-[var(--line)]">
+          <label class="field-label" for="divisor">材積係數除數（所有包裹共用）</label>
+          <div class="flex items-center gap-3 mt-1.5">
+            <input id="divisor" type="number" min="0" step="1" class="w-32 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="divisor-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+            <div class="flex gap-2 text-xs">
+              <button type="button" data-divisor="6000" class="divisor-preset btn-ghost px-2.5 py-1 rounded-md">6000</button>
+              <button type="button" data-divisor="5000" class="divisor-preset btn-ghost px-2.5 py-1 rounded-md">5000</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 集運費率 -->
+      <section class="paper-card rounded-xl p-5 sm:p-6">
+        <p class="section-tag mb-4">03 · 集運費率設定</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="field-label" for="firstWeightFee">首重費用（第 1kg）</label>
+            <input id="firstWeightFee" type="number" min="0" step="0.1" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="firstWeightFee-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+          </div>
+          <div>
+            <label class="field-label" for="continueRate">續重單價（每 1kg）</label>
+            <input id="continueRate" type="number" min="0" step="0.1" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="continueRate-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+          </div>
+          <div>
+            <label class="field-label" for="volumetricUnitPrice">材積單價（每 kg 材積重）</label>
+            <input id="volumetricUnitPrice" type="number" min="0" step="0.1" class="w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">
+            <p id="volumetricUnitPrice-error" class="text-xs mt-1" style="color:var(--stamp); display:none;">此欄不得為空</p>
+          </div>
+        </div>
+        <p class="text-xs mt-3" style="color:#948c78;">系統會分別算出「實重運費」與「材積運費」，取金額較高者作為最終運費。金額皆以「01」所選的幣別填寫。</p>
+      </section>
+
+      <div class="flex gap-3 pt-1">
+        <button id="resetBtn" class="btn-ghost rounded-lg px-4 py-2.5 text-sm font-medium">一鍵重設</button>
+        <button id="calcBtn" class="btn-primary rounded-lg px-4 py-2.5 text-sm font-medium flex-1 sm:flex-none">進行試算</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: results -->
+    <div class="lg:col-span-2">
+      <div class="lg:sticky lg:top-8 space-y-4">
+
+        <!-- Weight & freight comparison -->
+        <section class="paper-card rounded-xl p-5 sm:p-6">
+          <p class="section-tag mb-3">重量與運費比較</p>
+
+          <div class="space-y-3 font-mono text-xs text-[#6b6455]">
+            <div>總實重 = 各包裹實重加總（共 <span id="fmPkgCount">1</span> 個包裹） = <span id="totalActualDisplay" class="text-[var(--ink)] font-semibold">0.350</span> kg</div>
+            <div>總材積重 = Σ（長×寬×高 ÷ <span id="fmDivisor">6000</span>） = <span id="totalVolumetricDisplay" class="text-[var(--ink)] font-semibold">0.200</span> kg</div>
+          </div>
+
+          <div class="space-y-3 font-mono text-xs text-[#6b6455] mt-4 pt-4 border-t border-dashed border-[var(--line)]">
+            <div>實重運費 = 首重 <span id="fmFirstFee">0</span> + 續重 <span id="fmExtraKg">0.000</span> kg × <span id="fmContinueRate">0</span> = <span id="actualFreightDisplay" class="text-[var(--ink)] font-semibold">0</span></div>
+            <div>材積運費 = 總材積重 <span id="fmVolWeight">0.000</span> kg × 材積單價 <span id="fmVolUnitPrice">0</span> = <span id="volumetricFreightDisplay" class="text-[var(--ink)] font-semibold">0</span></div>
+          </div>
+
+          <div class="mt-4">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span id="labelActual" class="weight-badge">實重運費 0</span>
+              <span id="labelVolumetric" class="weight-badge">材積運費 0</span>
+            </div>
+            <div class="scale-track">
+              <div id="scaleFill" class="scale-fill"></div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between border-t border-dashed border-[var(--line)] pt-4">
+            <span class="text-sm text-[#6b6455]">最終運費（取金額較高者）</span>
+            <span id="billingWeight" class="font-mono text-xl font-semibold text-[var(--navy)]">0</span>
+          </div>
+        </section>
+
+        <!-- Cost hero -->
+        <section class="result-hero rounded-xl p-5 sm:p-6">
+          <p id="resultTitle" class="section-tag mb-4" style="color:#a9b8c9;">試算結果</p>
+
+          <div class="ledger-row" style="border-color:rgba(245,243,238,0.15);">
+            <span class="text-sm" style="color:#c7d2de;">商品總額</span>
+            <span id="productTotalTWD" class="font-mono text-base">NT$ 0</span>
+          </div>
+          <div class="ledger-row" style="border-color:rgba(245,243,238,0.15);">
+            <span class="text-sm" style="color:#c7d2de;">預估集運運費</span>
+            <span id="freightTotalTWD" class="font-mono text-base">NT$ 0</span>
+          </div>
+
+          <div class="mt-4 pt-4 border-t" style="border-color:rgba(245,243,238,0.25);">
+            <p class="text-xs mb-1" style="color:#a9b8c9;">預估總採購成本</p>
+            <p id="grandTotalTWD" class="font-display text-3xl font-700">NT$ 0</p>
+          </div>
+
+          <div class="mt-2 flex items-center justify-between text-sm" style="color:#a9b8c9;">
+            <span>折合新台幣金額</span>
+            <span id="grandTotalNTD" class="font-mono">NT$ 0</span>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <footer class="mt-10 text-center text-xs text-[#948c78]">
+    所有匯率與費率皆為手動輸入之估算值，實際費用請以集運商公告為準。
+  </footer>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+
+  const defaults = {
+    productName: '',
+    unitPrice: 0,
+    exchangeRate: 0,
+    quantity: 0,
+    actualWeight: 0,
+    dimL: 0,
+    dimW: 0,
+    dimH: 0,
+    divisor: 0,
+    firstWeightFee: 0,
+    continueRate: 0,
+    volumetricUnitPrice: 0
+  };
+
+  const ids = ['productName','unitPrice','exchangeRate','quantity',
+    'actualWeight','dimL','dimW','dimH','divisor',
+    'firstWeightFee','continueRate','volumetricUnitPrice'];
+
+  const CURRENCY_SYMBOL = '¥';
+
+  function fmtMoney(n, symbol){
+    if(!isFinite(n)) n = 0;
+    symbol = symbol || 'NT$';
+    return symbol + ' ' + n.toLocaleString('zh-TW', {maximumFractionDigits:0});
+  }
+  function fmtKg(n){
+    if(!isFinite(n)) n = 0;
+    return n.toFixed(3);
+  }
+  function num(id){
+    const v = parseFloat($(id).value);
+    return isFinite(v) ? v : 0;
+  }
+  function numFromEl(el){
+    const v = parseFloat(el.value);
+    return isFinite(v) ? v : 0;
+  }
+
+  function getPackages(){
+    const rows = document.querySelectorAll('.package-row');
+    const packages = [];
+    rows.forEach(row => {
+      packages.push({
+        row,
+        weight: numFromEl(row.querySelector('.pkg-weight')),
+        L: numFromEl(row.querySelector('.pkg-L')),
+        W: numFromEl(row.querySelector('.pkg-W')),
+        H: numFromEl(row.querySelector('.pkg-H'))
+      });
+    });
+    return packages;
+  }
+
+  let packageCounter = 1;
+
+  function refreshPackageUI(){
+    const rows = document.querySelectorAll('.package-row');
+    rows.forEach((row, idx) => {
+      const label = row.querySelector('.pkg-label');
+      if(label) label.textContent = '包裹 ' + (idx + 1);
+      const removeBtn = row.querySelector('.pkg-remove-btn');
+      if(removeBtn) removeBtn.style.display = rows.length > 1 ? 'inline' : 'none';
+    });
+  }
+
+  function addPackageRow(){
+    const list = $('packageList');
+    const index = packageCounter++;
+    const row = document.createElement('div');
+    row.className = 'package-row';
+    row.dataset.index = index;
+    row.innerHTML =
+      '<div class="flex items-center justify-between mb-2">' +
+        '<span class="pkg-label text-xs font-mono" style="color:var(--brass);">包裹</span>' +
+        '<button type="button" class="pkg-remove-btn text-xs" style="color:var(--stamp);">移除</button>' +
+      '</div>' +
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">' +
+        '<div class="col-span-2 sm:col-span-1">' +
+          '<label class="field-label">實重 (kg)</label>' +
+          '<input type="number" min="0" step="0.01" class="pkg-weight w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">' +
+        '</div>' +
+        '<div>' +
+          '<label class="field-label">長 (cm)</label>' +
+          '<input type="number" min="0" step="0.1" class="pkg-L w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">' +
+        '</div>' +
+        '<div>' +
+          '<label class="field-label">寬 (cm)</label>' +
+          '<input type="number" min="0" step="0.1" class="pkg-W w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">' +
+        '</div>' +
+        '<div>' +
+          '<label class="field-label">高 (cm)</label>' +
+          '<input type="number" min="0" step="0.1" class="pkg-H w-full mt-1.5 rounded-lg px-3 py-2 text-sm font-mono" value="0">' +
+        '</div>' +
+      '</div>';
+    list.appendChild(row);
+
+    row.querySelectorAll('input').forEach(input => {
+      input.addEventListener('input', calculate);
+      input.addEventListener('change', calculate);
+    });
+    row.querySelector('.pkg-remove-btn').addEventListener('click', () => {
+      row.remove();
+      refreshPackageUI();
+      calculate();
+    });
+
+    refreshPackageUI();
+    calculate();
+  }
+
+  $('addPackageBtn').addEventListener('click', addPackageRow);
+
+  document.querySelectorAll('.package-row .pkg-remove-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.closest('.package-row').remove();
+      refreshPackageUI();
+      calculate();
+    });
+  });
+
+  refreshPackageUI();
+
+  function calculate(){
+    const qty = Math.max(1, Math.floor(num('quantity')) || 1);
+    const unitPrice = num('unitPrice');
+    const rate = num('exchangeRate');
+    const symbol = CURRENCY_SYMBOL;
+
+    const divisor = num('divisor') || 6000;
+
+    const firstWeightFee = num('firstWeightFee');
+    const continueRate = num('continueRate');
+    const volumetricUnitPrice = num('volumetricUnitPrice');
+
+    // 加總所有包裹的實重與材積重
+    const packages = getPackages();
+    let totalActual = 0;
+    let totalVolumetric = 0;
+    packages.forEach(pkg => {
+      totalActual += pkg.weight;
+      totalVolumetric += (pkg.L * pkg.W * pkg.H) / divisor;
+    });
+
+    // formulas（重量，僅供參考）
+    $('fmPkgCount').textContent = packages.length;
+    $('totalActualDisplay').textContent = fmtKg(totalActual);
+
+    $('fmDivisor').textContent = divisor;
+    $('totalVolumetricDisplay').textContent = fmtKg(totalVolumetric);
+
+    // 實重運費：首重 + 續重（依總實重計算）
+    const extraWeight = Math.max(totalActual - 1, 0);
+    let actualFreight = firstWeightFee + extraWeight * continueRate;
+    if(totalActual <= 0) actualFreight = 0;
+
+    // 材積運費：總材積重無條件進位（取整數 kg）後 × 材積單價
+    const roundedVolumetric = Math.ceil(totalVolumetric);
+    const volumetricFreight = roundedVolumetric * volumetricUnitPrice;
+
+    $('fmFirstFee').textContent = fmtMoney(firstWeightFee, symbol);
+    $('fmExtraKg').textContent = fmtKg(extraWeight);
+    $('fmContinueRate').textContent = fmtMoney(continueRate, symbol);
+    $('actualFreightDisplay').textContent = fmtMoney(actualFreight, symbol);
+
+    $('fmVolWeight').textContent = roundedVolumetric + ' kg（原始 ' + fmtKg(totalVolumetric) + ' kg 無條件進位）';
+    $('fmVolUnitPrice').textContent = fmtMoney(volumetricUnitPrice, symbol);
+    $('volumetricFreightDisplay').textContent = fmtMoney(volumetricFreight, symbol);
+
+    const freightTotal = Math.max(actualFreight, volumetricFreight);
+    const actualWins = actualFreight >= volumetricFreight;
+
+    const labelActual = $('labelActual');
+    const labelVolumetric = $('labelVolumetric');
+    labelActual.textContent = '實重運費 ' + fmtMoney(actualFreight, symbol);
+    labelVolumetric.textContent = '材積運費 ' + fmtMoney(volumetricFreight, symbol);
+
+    if(actualWins){
+      labelActual.style.background = 'var(--navy)';
+      labelActual.style.color = '#f5f3ee';
+      labelVolumetric.style.background = 'transparent';
+      labelVolumetric.style.color = '#948c78';
+    } else {
+      labelVolumetric.style.background = 'var(--stamp)';
+      labelVolumetric.style.color = '#fff';
+      labelActual.style.background = 'transparent';
+      labelActual.style.color = '#948c78';
+    }
+
+    const totalBoth = actualFreight + volumetricFreight;
+    const actualPct = totalBoth > 0 ? (actualFreight / totalBoth) * 100 : 50;
+    const fill = $('scaleFill');
+    fill.style.width = actualPct + '%';
+    fill.style.background = actualWins ? 'var(--navy)' : 'var(--stamp)';
+
+    $('billingWeight').textContent = fmtMoney(freightTotal, symbol);
+
+    // cost（全部以人民幣計算與顯示）
+    const productTotal = unitPrice * qty;
+    const grandTotal = productTotal + freightTotal;
+    const grandTotalNTD = grandTotal * rate;
+
+    $('resultTitle').textContent = '試算結果（人民幣 ¥）';
+    $('productTotalTWD').textContent = fmtMoney(productTotal, symbol);
+    $('freightTotalTWD').textContent = fmtMoney(freightTotal, symbol);
+    $('grandTotalTWD').textContent = fmtMoney(grandTotal, symbol);
+    $('grandTotalNTD').textContent = fmtMoney(grandTotalNTD, 'NT$');
+
+    return {
+      productName: $('productName').value || '未命名商品',
+      freightTotal, grandTotal, grandTotalNTD
+    };
+  }
+
+  ids.forEach(id => {
+    $(id).addEventListener('input', calculate);
+    $(id).addEventListener('change', calculate);
+  });
+
+  document.querySelectorAll('.divisor-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $('divisor').value = btn.dataset.divisor;
+      calculate();
+    });
+  });
+
+  $('resetBtn').addEventListener('click', () => {
+    ids.forEach(id => { $(id).value = defaults[id]; });
+    document.querySelectorAll('.package-row').forEach((row, idx) => {
+      if(idx === 0) return;
+      row.remove();
+    });
+    packageCounter = 1;
+    refreshPackageUI();
+    calculate();
+  });
+
+  const requiredIds = ['productName','unitPrice','exchangeRate','quantity',
+    'actualWeight','dimL','dimW','dimH','divisor',
+    'firstWeightFee','continueRate','volumetricUnitPrice'];
+
+  function fieldLabelText(id){
+    const label = document.querySelector('label[for="' + id + '"]');
+    return label ? label.textContent.replace(/[（(].*[）)]/g, '').trim() : id;
+  }
+
+  function validateRequired(){
+    const invalid = [];
+    requiredIds.forEach(id => {
+      const el = $(id);
+      const raw = el.value.trim();
+      if(id === 'productName'){
+        if(raw === '') invalid.push(el);
+      } else {
+        // 空白，或仍是預設值 0，都視為尚未輸入
+        if(raw === '' || parseFloat(raw) === 0){
+          invalid.push(el);
+        }
+      }
+    });
+    return invalid;
+  }
+  function showToast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function flagInvalid(el){
+    el.style.borderColor = 'var(--stamp)';
+    el.style.boxShadow = '0 0 0 3px rgba(193,91,44,0.15)';
+    const errorEl = document.getElementById(el.id + '-error');
+    if(errorEl) errorEl.style.display = 'block';
+    const clear = () => {
+      el.style.borderColor = '';
+      el.style.boxShadow = '';
+      if(errorEl) errorEl.style.display = 'none';
+      el.removeEventListener('input', clear);
+    };
+    el.addEventListener('input', clear);
+  }
+
+  $('calcBtn').addEventListener('click', () => {
+    const invalidFields = validateRequired();
+    if(invalidFields.length > 0){
+      invalidFields.forEach(flagInvalid);
+      if(invalidFields.length === 1){
+        showToast(fieldLabelText(invalidFields[0].id) + '：此欄不得為空');
+      } else {
+        showToast('尚有 ' + invalidFields.length + ' 個欄位未填寫，請參考欄位下方提示');
+      }
+      invalidFields[0].focus();
+      return;
+    }
+
+    calculate();
+    showToast('試算完成，結果已更新');
+  });
+
+  calculate();
+})();
+</script>
+</body>
+</html>
